@@ -31,8 +31,45 @@ static char *code_format =
 "  return 0; "
 "}";
 
+static int buf_pos = 0;
+
+static void gen(const char *s) {
+  buf_pos += sprintf(buf + buf_pos, "%s", s);
+}
+
+static void gen_num() {
+  char tmp[16];
+  sprintf(tmp, "%u", rand() % 100 + 1);
+  gen(tmp);
+}
+
+static void gen_rand_expr_r(int depth) {
+  if (depth == 0 || rand() % 3 == 0) {
+    gen_num();
+    return;
+  }
+  switch (rand() % 3) {
+    case 0:
+      gen("(");
+      gen_rand_expr_r(depth - 1);
+      gen(")");
+      break;
+    case 1:
+      gen_num();
+      break;
+    default:
+      gen_rand_expr_r(depth - 1);
+      const char *ops[] = {"+", "-", "*"};
+      gen(ops[rand() % 3]);
+      gen_rand_expr_r(depth - 1);
+      break;
+  }
+}
+
 static void gen_rand_expr() {
+  buf_pos = 0;
   buf[0] = '\0';
+  gen_rand_expr_r(3);
 }
 
 int main(int argc, char *argv[]) {
