@@ -19,5 +19,9 @@
 #include <common.h>
 
 word_t expr(char *e, bool *success);
+bool new_wp(char *expression, word_t val, int *out_no);
+bool free_wp(int NO);
+void print_wp();
+bool check_wp();
 
 #endif

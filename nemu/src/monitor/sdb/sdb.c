@@ -14,6 +14,7 @@
 ***************************************************************************************/
 
 #include <isa.h>
+#include <memory/vaddr.h>
 #include <cpu/cpu.h>
 #include <readline/readline.h>
 #include <readline/history.h>
@@ -49,7 +50,86 @@ static int cmd_c(char *args) {
 
 
 static int cmd_q(char *args) {
+	nemu_state.state = NEMU_QUIT;
   return -1;
+}
+static int cmd_si(char *args) {
+  int n = 1;
+  if (args != NULL) {
+    n = atoi(args);
+    if (n <= 0) {
+      printf("Invalid argument: %s\n", args);
+      return 0;
+    }
+  }
+  cpu_exec(n);
+  return 0;
+}
+static int cmd_w(char *args) {
+  if (args == NULL) { printf("Usage: w EXPR\n"); return 0; }
+  bool success = true;
+  word_t val = expr(args, &success);
+  if (!success) { printf("Invalid expression\n"); return 0; }
+  int no;
+  if (new_wp(args, val, &no))
+    printf("Watchpoint %d: %s\n", no, args);
+  return 0;
+}
+
+static int cmd_d(char *args) {
+  if (args == NULL) { printf("Usage: d N\n"); return 0; }
+  int no = atoi(args);
+  if (!free_wp(no)) printf("No watchpoint %d\n", no);
+  return 0;
+}
+static int cmd_info(char *args) {
+  if (args == NULL) {
+    printf("Usage: info r\n");
+    return 0;
+  }
+	if (strcmp(args, "r") == 0) {
+    isa_reg_display();
+  } else if (strcmp(args, "w") == 0) {
+    print_wp();
+  } else {
+    printf("Unknown subcommand: %s\n", args);
+  }
+  return 0;
+}
+static int cmd_x(char *args) {
+  if (args == NULL) {
+    printf("Usage: x N EXPR\n");
+    return 0;
+  }
+  int n;
+  uint32_t addr;
+  // 从args里解析出 N 和 十六进制地址
+  if (sscanf(args, "%d %x", &n, &addr) != 2) {
+    printf("Usage: x N EXPR\n");
+    return 0;
+  }
+  for (int i = 0; i < n; i++) {
+    if (i % 4 == 0) printf("0x%08x: ", addr);   // 每4个打一个地址标签
+    printf("0x%08x  ", vaddr_read(addr, 4));
+    addr += 4;
+    if (i % 4 == 3) printf("\n");
+  }
+  printf("\n");
+  return 0;
+}
+static int cmd_p(char *args) {
+  if (args == NULL) {
+    printf("Usage: p EXPR\n");
+    return 0;
+  }
+  bool success = true;
+  word_t result = expr(args, &success);
+  if (!success) {
+    printf("Invalid expression\n");
+    return 0;
+  }
+  printf("%u\n", result);
+  return 0;
 }
 
 static int cmd_help(char *args);
@@ -62,8 +142,12 @@ static struct {
   { "help", "Display information about all supported commands", cmd_help },
   { "c", "Continue the execution of the program", cmd_c },
   { "q", "Exit NEMU", cmd_q },
-
-  /* TODO: Add more commands */
+	{ "si", "Step N instructions (default 1)", cmd_si },
+	{ "info", "Print program status (info r / info w)", cmd_info },
+	{ "x", "Scan memory: x N EXPR", cmd_x },
+	{ "p", "Evaluate expression", cmd_p },
+	{ "w", "Set watchpoint", cmd_w },
+  { "d", "Delete watchpoint N", cmd_d },
 
 };
 
